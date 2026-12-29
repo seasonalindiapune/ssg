@@ -879,7 +879,7 @@ function doPost(e) {
     const blob = Utilities.newBlob(bytes, "image/jpeg", fileName);
     const file = dateFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const imgUrl = "https://drive.google.com/uc?export=view&amp;id=" + file.getId();
+    const imgUrl = "https://drive.google.com/thumbnail?id=" + file.getId() + "&amp;sz=w1000";
     ss.getSheetByName("Evidence").appendRow([data.id, data.staffName, data.area, data.notes, imgUrl, "PENDING", "", data.timestamp || new Date().toLocaleString("en-IN")]);
     return jsonOut({ ok: true, photoUrl: imgUrl, folderName: dateFolder.getName() });
   }
@@ -891,7 +891,7 @@ function doPost(e) {
     const blob = Utilities.newBlob(bytes, "image/jpeg", fileName);
     const file = dateFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const imgUrl = "https://drive.google.com/uc?export=view&id=" + file.getId();
+    const imgUrl = "https://drive.google.com/thumbnail?id=" + file.getId() + "&amp;sz=w1000";
     const sh = ss.getSheetByName("Evidence");
     const rows = sh.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
@@ -1444,7 +1444,7 @@ function doPost(e) {
               area: String(ev.area || "Others"),
               customArea: "",
               notes: String(ev.notes || ""),
-              photo: String(ev.photoUrl || SAMPLE_PHOTOS.lobby),
+              photo: normalizePhotoUrl(String(ev.photoUrl || SAMPLE_PHOTOS.lobby)),
               timestamp: String(ev.createdAt || ""),
               status: String(ev.status || "PENDING"),
               adminRemark: String(ev.adminRemark || "")
@@ -1576,6 +1576,29 @@ function doPost(e) {
           img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
+      }
+
+      function extractDriveFileId(url) {
+        if (!url || typeof url !== "string") return "";
+        const m1 = url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+        if (m1) return m1[1];
+        const m2 = url.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+        if (m2) return m2[1];
+        return "";
+      }
+
+      function normalizePhotoUrl(url) {
+        if (!url) return SAMPLE_PHOTOS.lobby;
+        if (url.startsWith("data:")) return url;
+        const fid = extractDriveFileId(url);
+        if (fid) return "https://drive.google.com/thumbnail?id=" + fid + "&sz=w1000";
+        return url;
+      }
+
+      function getPhotoFallbackAttr(url) {
+        const fid = extractDriveFileId(url || "");
+        if (!fid) return "";
+        return ` data-drive-id="${fid}" onerror="if(!this.dataset.triedLh3){this.dataset.triedLh3='1';this.src='https://lh3.googleusercontent.com/d/${fid}=w1000';}"`;
       }
 
       function getAreaDisplay(sub) {
@@ -1794,7 +1817,7 @@ function doPost(e) {
               const badgeCls = s.status === "APPROVED" ? "bg-emerald-100 text-emerald-800" : s.status === "REDO" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800";
               return `
                 <div class="bg-white rounded-2xl border border-slate-200 p-3 flex gap-3 shadow-xs">
-                  <img src="${s.photo}" alt="${getAreaDisplay(s)}" class="w-20 h-20 rounded-xl object-cover shrink-0 border border-slate-200" />
+                  <img src="${normalizePhotoUrl(s.photo)}"${getPhotoFallbackAttr(s.photo)} alt="${getAreaDisplay(s)}" loading="lazy" referrerpolicy="no-referrer" class="w-20 h-20 rounded-xl object-cover shrink-0 border border-slate-200" />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
                       <h4 class="text-xs font-bold text-slate-900 truncate">${getAreaDisplay(s)}</h4>
@@ -1875,7 +1898,7 @@ function doPost(e) {
               return `
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
                   <div class="relative group cursor-pointer bg-slate-100 h-48 overflow-hidden btn-lightbox" data-sub-id="${s.id}">
-                    <img src="${s.photo}" alt="${getAreaDisplay(s)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <img src="${normalizePhotoUrl(s.photo)}"${getPhotoFallbackAttr(s.photo)} alt="${getAreaDisplay(s)}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                     <div class="absolute top-2.5 left-2.5 flex items-center gap-2">
                       ${s.status === "PENDING" ? `<input type="checkbox" data-check-id="${s.id}" ${isChecked ? "checked" : ""} class="queue-checkbox w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" onclick="event.stopPropagation()" />` : ""}
                       <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow-xs ${badgeCls}">${s.status === "REDO" ? "RE-DO" : s.status}</span>
@@ -2043,7 +2066,7 @@ function doPost(e) {
           : items.map(s => `
             <div class="print-break-inside-avoid border border-slate-300 rounded-xl p-3 bg-white flex flex-col justify-between gap-2 relative">
               <div class="relative h-44 bg-slate-100 rounded-lg overflow-hidden border border-slate-200">
-                <img src="${s.photo}" alt="${getAreaDisplay(s)}" class="w-full h-full object-cover" />
+                <img src="${normalizePhotoUrl(s.photo)}"${getPhotoFallbackAttr(s.photo)} alt="${getAreaDisplay(s)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
                 ${s.status === "APPROVED" ? `
                   <div class="verified-stamp absolute top-3 right-3 px-2.5 py-1 rounded text-[10px] font-extrabold uppercase">
                     VERIFIED &amp; APPROVED
@@ -2456,7 +2479,17 @@ function doPost(e) {
           if (!sub) return;
           lightboxZoom = 1;
           const img = document.getElementById("lightboxImg");
-          img.src = sub.photo;
+          const normUrl = normalizePhotoUrl(sub.photo);
+          img.referrerPolicy = "no-referrer";
+          img.dataset.triedLh3 = "";
+          const fid = extractDriveFileId(sub.photo);
+          img.onerror = fid ? function () {
+            if (!img.dataset.triedLh3) {
+              img.dataset.triedLh3 = "1";
+              img.src = "https://lh3.googleusercontent.com/d/" + fid + "=w1600";
+            }
+          } : null;
+          img.src = normUrl;
           img.style.transform = "scale(1)";
           document.getElementById("btnZoomReset").textContent = "100%";
           document.getElementById("lightboxTitle").textContent = `${getAreaDisplay(sub)} — ${sub.staffName}`;
