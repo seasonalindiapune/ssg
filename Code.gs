@@ -1,6 +1,6 @@
 // Shree Siddhivinayak Group — Full 2-Way Google Drive & Sheets Backend (Code.gs)
-const SPREADSHEET_ID = "1YZPIdrtvnD4bADhReSpZmGfs8V8u9-L1nnfIW01eues";
-const DRIVE_FOLDER_ID = "1jtp5zMSiR3vSq8X3c_F08X9dLjUFtvxa";
+const SPREADSHEET_ID = "1-lVE751unv9RE5Httm58vencLOGj-AKmtTizuC9JNi4";
+const DRIVE_FOLDER_ID = "10kdc1ibgnka7Lrofkjv5d2WlT40MEUhF";
 
 function getDb() {
   return SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -119,6 +119,25 @@ function doPost(e) {
     const imgUrl = "https://drive.google.com/uc?export=view&id=" + file.getId();
     ss.getSheetByName("Evidence").appendRow([data.id, data.staffName, data.area, data.notes, imgUrl, "PENDING", "", data.timestamp || new Date().toLocaleString("en-IN")]);
     return jsonOut({ ok: true, photoUrl: imgUrl, folderName: dateFolder.getName() });
+  }
+
+  if (data.action === "resubmitEvidence") {
+    const dateFolder = getPhotosDateFolder();
+    const bytes = Utilities.base64Decode(data.photoBase64.split(",")[1]);
+    const fileName = "REDO_" + String(data.id || "SUB") + "_" + Date.now() + ".jpg";
+    const blob = Utilities.newBlob(bytes, "image/jpeg", fileName);
+    const file = dateFolder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    const imgUrl = "https://drive.google.com/uc?export=view&id=" + file.getId();
+    const sh = ss.getSheetByName("Evidence");
+    const rows = sh.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(data.id)) {
+        sh.getRange(i + 1, 4, 1, 5).setValues([[data.notes || rows[i][3], imgUrl, "PENDING", "", data.timestamp || new Date().toLocaleString("en-IN")]]);
+        return jsonOut({ ok: true, photoUrl: imgUrl });
+      }
+    }
+    return jsonOut({ ok: false, error: "Evidence ID not found" });
   }
 
   if (data.action === "reviewEvidence") {
