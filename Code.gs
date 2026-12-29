@@ -116,7 +116,7 @@ function doPost(e) {
     const blob = Utilities.newBlob(bytes, "image/jpeg", fileName);
     const file = dateFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const imgUrl = "https://drive.google.com/uc?export=view&id=" + file.getId();
+    const imgUrl = "https://drive.google.com/thumbnail?id=" + file.getId() + "&sz=w1000";
     ss.getSheetByName("Evidence").appendRow([data.id, data.staffName, data.area, data.notes, imgUrl, "PENDING", "", data.timestamp || new Date().toLocaleString("en-IN")]);
     return jsonOut({ ok: true, photoUrl: imgUrl, folderName: dateFolder.getName() });
   }
@@ -128,7 +128,7 @@ function doPost(e) {
     const blob = Utilities.newBlob(bytes, "image/jpeg", fileName);
     const file = dateFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const imgUrl = "https://drive.google.com/uc?export=view&id=" + file.getId();
+    const imgUrl = "https://drive.google.com/thumbnail?id=" + file.getId() + "&sz=w1000";
     const sh = ss.getSheetByName("Evidence");
     const rows = sh.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
@@ -153,4 +153,40 @@ function doPost(e) {
   }
 
   return jsonOut({ ok: false, error: "Unknown action" });
+}
+
+
+
+function setupSheets() {
+  const ss = SpreadsheetApp.openById("1-lVE751unv9RE5Httm58vencLOGj-AKmtTizuC9JNi4");
+  const defs = {
+    Employees: [
+      ["id", "name", "mobile", "role", "defaultShift", "status"],
+      ["emp1", "Rajesh Sharma", "9876543210", "Senior Housekeeping", "Morning (07:00 - 15:00)", "ACTIVE"],
+      ["emp2", "Sunita Patil", "9876543211", "Wing A & Lobby Lead", "Morning (07:00 - 15:00)", "ACTIVE"],
+      ["emp3", "Vikram Kale", "9876543212", "Grounds & Parking", "General (09:00 - 18:00)", "ACTIVE"],
+      ["emp4", "Priya Deshmukh", "9876543213", "Evening Shift Staff", "Evening (15:00 - 23:00)", "ACTIVE"]
+    ],
+    Admins: [
+      ["id", "name", "mobile", "role"],
+      ["adm1", "Facility Admin", "9000000001", "Operations Admin"]
+    ],
+    Attendance: [
+      ["timestamp", "staffId", "staffName", "shift", "type", "clockTime"]
+    ],
+    TimeRequests: [
+      ["id", "staffId", "staffName", "type", "requestedTime", "reason", "status", "adminRemark", "createdAt"]
+    ],
+    Evidence: [
+      ["id", "staffName", "area", "notes", "photoUrl", "status", "adminRemark", "createdAt"]
+    ]
+  };
+
+  Object.keys(defs).forEach(name => {
+    let sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1, 1, defs[name].length, defs[name][0].length).setValues(defs[name]);
+    }
+  });
 }
